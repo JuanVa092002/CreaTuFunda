@@ -7,6 +7,18 @@ import Footer from '@/components/Footer'
 import { Toaster } from '@/components/ui/toaster'
 import Providers from '@/components/Providers'
 import AuthProvider from '@/components/AuthProvider'
+
+// Igual que el ClerkProvider de servidor: en producción sobre *.vercel.app, Clerk va por el
+// proxy /__clerk del middleware (el dominio clerk.<app>.vercel.app no existe). Las variables
+// VERCEL_* solo existen en el servidor, por eso se calcula aquí y se pasa al proveedor cliente.
+const CLERK_PROXY_URL =
+  process.env.NEXT_PUBLIC_CLERK_PROXY_URL ||
+  (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_') &&
+  process.env.VERCEL_TARGET_ENV === 'production' &&
+  !process.env.CLERK_DISABLE_AUTO_PROXY &&
+  process.env.VERCEL_PROJECT_PRODUCTION_URL?.endsWith('.vercel.app')
+    ? '/__clerk'
+    : undefined)
 import { LanguageProvider } from '@/components/LanguageContext'
 import { constructMetadata } from '@/lib/utils'
 import { isAuthConfigured } from '@/lib/auth-config'
@@ -73,5 +85,9 @@ export default async function RootLayout({ children, params }: LayoutProps) {
   // ClerkProvider falla sin clave pública, así que solo se monta cuando hay inicio de sesión
   if (!isAuthConfigured) return html
 
-  return <AuthProvider locale={locale}>{html}</AuthProvider>
+  return (
+    <AuthProvider locale={locale} proxyUrl={CLERK_PROXY_URL}>
+      {html}
+    </AuthProvider>
+  )
 }

@@ -16,13 +16,19 @@ const appearance = {
 
 export default function AuthProvider({
   locale,
+  proxyUrl,
   children,
 }: {
   locale: Locale
+  proxyUrl?: string
   children: ReactNode
 }) {
   return (
-    <ClerkProvider localization={locale === 'es' ? esES : undefined} appearance={appearance}>
+    <ClerkProvider
+      localization={locale === 'es' ? esES : undefined}
+      appearance={appearance}
+      proxyUrl={proxyUrl}
+    >
       {children}
     </ClerkProvider>
   )

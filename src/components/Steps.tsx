@@ -13,9 +13,14 @@ const STEP_URLS = ['/upload', '/design', '/preview']
 // Se muestran a 80 px: antes se descargaban los originales de 600 px (705 KB entre las tres)
 const STEP_IMAGES = [snake1, snake2, snake3]
 
-const Steps = () => {
+// El id del diseño solo se conoce en el navegador. En el HTML pregenerado los pasos se
+// dibujan igual (sin enlaces) para que el contenido de abajo no salte al cargar.
+export const StepsFallback = () => <StepList configId={null} />
+
+const Steps = () => <StepList configId={useSearchParams().get('id')} />
+
+const StepList = ({ configId }: { configId: string | null }) => {
   const pathname = usePathname()
-  const configId = useSearchParams().get('id')
   const { t } = useLocale()
   const steps = t.steps.map((s, i) => ({ ...s, url: STEP_URLS[i] }))
 
