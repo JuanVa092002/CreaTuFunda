@@ -2,7 +2,7 @@ import { db } from '@/db'
 import { getSessionUser, isAuthConfigured } from '@/lib/auth'
 import { isPaymentsEnabled } from '@/lib/stripe'
 import { getWompiUsdToCopRate, isWompiEnabled } from '@/lib/wompi'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import DesignPreview from './DesignPreview'
 
 interface PageProps {
@@ -24,6 +24,13 @@ const Page = async ({ searchParams }: PageProps) => {
 
   if (!configuration) {
     return notFound()
+  }
+
+  // Si el diseño quedó a medias (p. ej. se abrió el resumen antes de terminar),
+  // se vuelve al editor en lugar de mostrar una funda incompleta
+  const { croppedImageUrl, model, color, material, finish } = configuration
+  if (!croppedImageUrl || !model || !color || !material || !finish) {
+    redirect(`/configure/design?id=${configuration.id}`)
   }
 
   const user = await getSessionUser()

@@ -1,6 +1,7 @@
 'use client'
 
 import Phone from '@/components/Phone'
+import CaseViewer from '@/components/case3d/CaseViewer'
 import { Button } from '@/components/ui/button'
 import { BASE_PRICE, PRODUCT_PRICES } from '@/config/products'
 import { cn, formatPrice } from '@/lib/utils'
@@ -47,7 +48,7 @@ const DesignPreview = ({
   const [isShippingModalOpen, setIsShippingModalOpen] = useState<boolean>(false)
 
   const [showConfetti, setShowConfetti] = useState<boolean>(false)
-  useEffect(() => setShowConfetti(true))
+  useEffect(() => setShowConfetti(true), [])
 
   const { color, customColorHex, model, finish, material } = configuration
 
@@ -73,11 +74,9 @@ const DesignPreview = ({
     },
     onError: (error) => {
       toast({
-        title: 'Something went wrong',
+        title: t.preview.errorTitle,
         description:
-          error instanceof Error
-            ? error.message
-            : 'There was an error on our end. Please try again.',
+          error instanceof Error ? error.message : t.preview.errorDesc,
         variant: 'destructive',
       })
     },
@@ -177,18 +176,26 @@ const DesignPreview = ({
       />
 
       <div className='mt-20 flex flex-col items-center md:grid text-sm sm:grid-cols-12 sm:grid-rows-1 sm:gap-x-6 md:gap-x-8 lg:gap-x-12'>
-        <div className='md:col-span-4 lg:col-span-3 md:row-span-2 md:row-end-2'>
-          <Phone
-            className={cn(`bg-${tw}`, 'max-w-[150px] md:max-w-full')}
-            style={{ backgroundColor: colorHex }}
+        <div className='w-full md:col-span-5 md:row-span-2 md:row-end-2 md:sticky md:top-24 md:self-start'>
+          <CaseViewer
+            className='mx-auto h-[440px] w-full max-w-md rounded-3xl bg-[radial-gradient(ellipse_at_50%_38%,#ffffff_0%,#f0f2f0_55%,#e3e7e4_100%)] ring-1 ring-zinc-900/5 md:h-[560px]'
             model={model}
-            imgSrc={
-              configuration.croppedImageUrl ?? configuration.imageUrl
+            material={material}
+            finish={finish}
+            colorHex={colorHex}
+            image={configuration.croppedImageUrl ?? configuration.imageUrl}
+            fallback={
+              <Phone
+                className={cn(`bg-${tw}`, 'mx-auto max-w-[220px]')}
+                style={{ backgroundColor: colorHex }}
+                model={model}
+                imgSrc={configuration.croppedImageUrl ?? configuration.imageUrl}
+              />
             }
           />
         </div>
 
-        <div className='mt-6 sm:col-span-9 md:row-end-1'>
+        <div className='mt-6 sm:col-span-12 md:col-span-7 md:row-end-1'>
           <h3 className='text-3xl font-bold tracking-tight text-gray-900'>
             {t.preview.yourCasePrefix} {modelLabel ?? ''}
           </h3>
@@ -198,7 +205,7 @@ const DesignPreview = ({
           </div>
         </div>
 
-        <div className='sm:col-span-12 md:col-span-9 text-base'>
+        <div className='sm:col-span-12 md:col-span-7 text-base'>
           <div className='grid grid-cols-1 gap-y-8 border-b border-gray-200 py-8 sm:grid-cols-2 sm:gap-x-6 sm:py-6 md:py-10'>
             <div>
               <p className='font-medium text-zinc-950'>
@@ -223,6 +230,41 @@ const DesignPreview = ({
           </div>
 
           <div className='mt-8'>
+            <div className='mb-6 rounded-lg border border-gray-200 p-6'>
+              <p className='font-medium text-zinc-950'>{t.preview.configTitle}</p>
+              <dl className='mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4'>
+                <div>
+                  <dt className='text-gray-500'>{t.design.modelLabel}</dt>
+                  <dd className='font-medium text-gray-900'>{modelLabel}</dd>
+                </div>
+                <div>
+                  <dt className='text-gray-500'>{t.design.colorLabel}</dt>
+                  <dd className='flex items-center gap-1.5 font-medium text-gray-900'>
+                    <span
+                      className='h-3.5 w-3.5 rounded-full border border-black/15'
+                      style={{ backgroundColor: colorHex }}
+                    />
+                    {customColorHex
+                      ? t.design.customColor
+                      : matchedColor
+                      ? t.design.colors[matchedColor.value]
+                      : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className='text-gray-500'>{t.design.materialLabel}</dt>
+                  <dd className='font-medium text-gray-900'>
+                    {t.design.materials[material as keyof typeof t.design.materials]?.label ?? material}
+                  </dd>
+                </div>
+                <div>
+                  <dt className='text-gray-500'>{t.design.finishLabel}</dt>
+                  <dd className='font-medium text-gray-900'>
+                    {t.design.finishes[finish as keyof typeof t.design.finishes]?.label ?? finish}
+                  </dd>
+                </div>
+              </dl>
+            </div>
             <div className='bg-gray-50 p-6 sm:rounded-lg sm:p-8'>
               <div className='flow-root text-sm'>
                 <div className='flex items-center justify-between py-1 mt-2'>

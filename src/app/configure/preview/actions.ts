@@ -12,6 +12,34 @@ import {
   usdCentsToCopCents,
 } from '@/lib/wompi'
 import { CaseFinish, CaseMaterial, Order } from '@prisma/client'
+import type { Locale } from '@/lib/i18n'
+
+// Mensajes que llegan al usuario (se muestran en los avisos del resumen)
+const MESSAGES: Record<Locale, Record<string, string>> = {
+  es: {
+    notFound: 'No encontramos tu diseño. Vuelve a crearlo, por favor.',
+    login: 'Debes iniciar sesión para continuar.',
+    address: 'Completa nombre, dirección, ciudad, país y teléfono.',
+    paymentsOn: 'Los pagos están activos: usa el botón de pago.',
+    wompiOff: 'Los pagos con Wompi no están disponibles en este momento.',
+    paymentsOff: 'Los pagos no están disponibles en este momento.',
+    serverUrl: 'La tienda no está bien configurada (falta la URL del servidor).',
+  },
+  en: {
+    notFound: "We couldn't find your design. Please create it again.",
+    login: 'You need to be logged in to continue.',
+    address: 'Please fill in name, street, city, country and phone.',
+    paymentsOn: 'Payments are enabled; use the payment checkout.',
+    wompiOff: 'Wompi payments are not available right now.',
+    paymentsOff: 'Payments are not available right now.',
+    serverUrl: 'The store is misconfigured (missing server URL).',
+  },
+}
+
+async function fail(key: keyof (typeof MESSAGES)['es']): Promise<never> {
+  const locale = await getLocale()
+  throw new Error(MESSAGES[locale]?.[key] ?? MESSAGES.es[key])
+}
 
 function calculateCasePrice(
   finish: CaseFinish | null,
@@ -47,7 +75,7 @@ async function upsertOrderWithShipping({
     where: { id: configId },
   })
   if (!configuration) {
-    throw new Error('No such configuration found')
+    return fail('notFound')
   }
 
   const name = shippingAddress.name.trim()
@@ -58,8 +86,9 @@ async function upsertOrderWithShipping({
   const state = shippingAddress.state?.trim() || null
   const phoneNumber = shippingAddress.phoneNumber?.trim() || null
 
-  if (!name || !street || !city || !postalCode || !country) {
-    throw new Error('Please fill in all required shipping address fields.')
+  // En Colombia muchas personas no conocen su código postal, pero la transportadora sí necesita el teléfono
+  if (!name || !street || !city || !country || !phoneNumber) {
+    return fail('address')
   }
 
   const priceUsdCents = calculateCasePrice(
@@ -129,12 +158,12 @@ export const createDirectOrder = async ({
   shippingAddress: ShippingAddressInput
 }) => {
   if (isPaymentsEnabled() || isWompiEnabled()) {
-    throw new Error('Payments are enabled; use the payment checkout.')
+    return fail('paymentsOn')
   }
 
   const user = await getSessionUser()
   if (!user) {
-    throw new Error('You need to be logged in')
+    return fail('login')
   }
 
   const { order } = await upsertOrderWithShipping({
@@ -166,17 +195,17 @@ export const createWompiCheckoutSession = async ({
   shippingAddress: ShippingAddressInput
 }) => {
   if (!isWompiEnabled()) {
-    throw new Error('Wompi payments are disabled on this environment.')
+    return fail('wompiOff')
   }
 
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL
   if (!serverUrl) {
-    throw new Error('NEXT_PUBLIC_SERVER_URL is not configured.')
+    return fail('serverUrl')
   }
 
   const user = await getSessionUser()
   if (!user) {
-    throw new Error('You need to be logged in')
+    return fail('login')
   }
 
   const { order, priceUsdCents, addressData } = await upsertOrderWithShipping({
@@ -209,12 +238,12 @@ export const createCheckoutSession = async ({
   configId: string
 }) => {
   if (!isPaymentsEnabled()) {
-    throw new Error('Payments are disabled on this environment.')
+    return fail('paymentsOff')
   }
 
   const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL
   if (!serverUrl) {
-    throw new Error('NEXT_PUBLIC_SERVER_URL is not configured.')
+    return fail('serverUrl')
   }
 
   const configuration = await db.configuration.findUnique({
@@ -222,13 +251,13 @@ export const createCheckoutSession = async ({
   })
 
   if (!configuration) {
-    throw new Error('No such configuration found')
+    return fail('notFound')
   }
 
   const user = await getSessionUser()
 
   if (!user) {
-    throw new Error('You need to be logged in')
+    return fail('login')
   }
 
   const price = calculateCasePrice(
@@ -258,27 +287,38 @@ export const createCheckoutSession = async ({
   }
 
   const stripe = getStripe()
+  const locale = await getLocale()
 
-  const product = await stripe.products.create({
-    name: 'Custom iPhone Case',
-    images: [configuration.imageUrl],
-    default_price_data: {
-      currency: 'USD',
-      unit_amount: price,
-    },
-  })
-
+  // Los precios del catálogo están en centavos de peso colombiano (BASE_PRICE = 56.000 COP).
+  // Antes se enviaban como USD (cobraba US$56.000) y solo se permitía envío a DE/US.
+  // price_data en línea evita crear un producto nuevo en Stripe por cada intento de pago.
   const stripeSession = await stripe.checkout.sessions.create({
     success_url: `${serverUrl}/thank-you?orderId=${order.id}`,
     cancel_url: `${serverUrl}/configure/preview?id=${configuration.id}`,
-    payment_method_types: ['card', 'paypal'],
     mode: 'payment',
-    shipping_address_collection: { allowed_countries: ['DE', 'US'] },
+    locale: locale === 'en' ? 'en' : 'es',
+    shipping_address_collection: { allowed_countries: ['CO'] },
+    phone_number_collection: { enabled: true },
     metadata: {
       userId: user.id,
       orderId: order.id,
     },
-    line_items: [{ price: product.default_price as string, quantity: 1 }],
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'cop',
+          unit_amount: price,
+          product_data: {
+            name:
+              locale === 'en'
+                ? 'Custom iPhone case — CreaTuFunda'
+                : 'Funda personalizada para iPhone — CreaTuFunda',
+            images: [configuration.croppedImageUrl ?? configuration.imageUrl],
+          },
+        },
+      },
+    ],
   })
 
   return { url: stripeSession.url }

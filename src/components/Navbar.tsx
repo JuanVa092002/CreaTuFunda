@@ -25,7 +25,7 @@ const Navbar = async () => {
             Crea<span className='text-green-600'>TuFunda</span>
           </Link>
 
-          <div className='h-full flex items-center space-x-3 sm:space-x-4'>
+          <div className='h-full flex items-center space-x-2 sm:space-x-4'>
             <LanguageToggle />
             {user ? (
               <>
@@ -43,11 +43,13 @@ const Navbar = async () => {
               </>
             ) : isAuthConfigured ? (
               <>
+                {/* En el celular no caben ambos: "Iniciar sesión" también permite crear la cuenta */}
                 <Link
                   href='/sign-up'
                   className={buttonVariants({
                     size: 'sm',
                     variant: 'ghost',
+                    className: 'hidden sm:inline-flex',
                   })}>
                   {t.signUp}
                 </Link>

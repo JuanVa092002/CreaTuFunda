@@ -31,6 +31,11 @@ enum PhoneModel {
   iphone16
   iphone16pro
   iphone16promax
+  iphone17
+  iphone17pro
+  iphone17promax
+  iphone18pro
+  iphone18promax
 }
 
 enum CaseMaterial {

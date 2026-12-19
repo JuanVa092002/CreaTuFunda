@@ -41,7 +41,7 @@ const ShippingModal = ({
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
   const [postalCode, setPostalCode] = useState('')
-  const [country, setCountry] = useState('')
+  const [country, setCountry] = useState('Colombia')
   const [phoneNumber, setPhoneNumber] = useState('')
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -53,7 +53,7 @@ const ShippingModal = ({
       state: state || undefined,
       postalCode,
       country,
-      phoneNumber: phoneNumber || undefined,
+      phoneNumber,
     })
   }
 
@@ -79,6 +79,7 @@ const ShippingModal = ({
             <input
               id='shipping-name'
               required
+              autoComplete='name'
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t.shippingModal.fullNamePlaceholder}
@@ -91,6 +92,7 @@ const ShippingModal = ({
             <input
               id='shipping-street'
               required
+              autoComplete='street-address'
               value={street}
               onChange={(e) => setStreet(e.target.value)}
               placeholder={t.shippingModal.streetPlaceholder}
@@ -104,6 +106,7 @@ const ShippingModal = ({
               <input
                 id='shipping-city'
                 required
+                autoComplete='address-level2'
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder={t.shippingModal.cityPlaceholder}
@@ -114,6 +117,7 @@ const ShippingModal = ({
               <Label htmlFor='shipping-state'>{t.shippingModal.state}</Label>
               <input
                 id='shipping-state'
+                autoComplete='address-level1'
                 value={state}
                 onChange={(e) => setState(e.target.value)}
                 placeholder={t.shippingModal.statePlaceholder}
@@ -129,7 +133,8 @@ const ShippingModal = ({
               </Label>
               <input
                 id='shipping-postal'
-                required
+                autoComplete='postal-code'
+                inputMode='numeric'
                 value={postalCode}
                 onChange={(e) => setPostalCode(e.target.value)}
                 placeholder={t.shippingModal.postalCodePlaceholder}
@@ -143,6 +148,7 @@ const ShippingModal = ({
               <input
                 id='shipping-country'
                 required
+                autoComplete='country-name'
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 placeholder={t.shippingModal.countryPlaceholder}
@@ -155,6 +161,10 @@ const ShippingModal = ({
             <Label htmlFor='shipping-phone'>{t.shippingModal.phone}</Label>
             <input
               id='shipping-phone'
+              type='tel'
+              required
+              autoComplete='tel'
+              inputMode='tel'
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
               placeholder={t.shippingModal.phonePlaceholder}

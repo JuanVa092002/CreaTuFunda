@@ -63,6 +63,12 @@ export async function saveCroppedImage({
     throw new Error('The cropped image does not belong to this Cloudinary account.')
   }
 
+  const paid = await db.order.findFirst({
+    where: { configurationId: configId, isPaid: true },
+    select: { id: true },
+  })
+  if (paid) throw new Error('This design has already been paid for and cannot be changed.')
+
   const configuration = await db.configuration.update({
     where: { id: configId },
     data: { croppedImageUrl: imageUrl },

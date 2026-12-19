@@ -21,6 +21,31 @@ export const MODELS = {
   name: 'models',
   options: [
     {
+      label: 'iPhone 18 Pro Max',
+      value: 'iphone18promax',
+      size: '6.9"',
+    },
+    {
+      label: 'iPhone 18 Pro',
+      value: 'iphone18pro',
+      size: '6.3"',
+    },
+    {
+      label: 'iPhone 17 Pro Max',
+      value: 'iphone17promax',
+      size: '6.9"',
+    },
+    {
+      label: 'iPhone 17 Pro',
+      value: 'iphone17pro',
+      size: '6.3"',
+    },
+    {
+      label: 'iPhone 17',
+      value: 'iphone17',
+      size: '6.3"',
+    },
+    {
       label: 'iPhone 16 Pro Max',
       value: 'iphone16promax',
       size: '6.9"',
@@ -97,6 +122,10 @@ export const MODELS = {
     },
   ],
 } as const
+
+// Modelos anunciados que aún no están a la venta: se muestran en el selector,
+// deshabilitados, hasta que Apple publique sus medidas.
+export const UPCOMING_MODELS = [{ label: 'iPhone 18', size: '6.3"' }] as const
 
 export const MATERIALS = {
   name: 'material',

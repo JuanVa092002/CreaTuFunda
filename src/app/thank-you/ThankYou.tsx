@@ -3,12 +3,32 @@
 import { useQuery } from '@tanstack/react-query'
 import { getPaymentStatus } from './actions'
 import { useSearchParams } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
+import { Clock, Loader2 } from 'lucide-react'
+import { useRef } from 'react'
 import PhonePreview from '@/components/PhonePreview'
+import CaseViewer from '@/components/case3d/CaseViewer'
+import { COLORS } from '@/validators/option-validator'
 import { buttonVariants } from '@/components/ui/button'
 import { formatPrice } from '@/lib/utils'
 import Link from 'next/link'
 import { useLocale } from '@/components/LanguageContext'
+
+// El servidor responde en inglés (la lógica de reintentos depende de esos textos);
+// aquí se muestran traducidos al idioma del cliente.
+function translateOrderError(
+  error: unknown,
+  tt: { errorFallback: string; errLogin: string; errNotFound: string; errMissing: string; errNotApproved: string }
+) {
+  const msg = error instanceof Error ? error.message : ''
+  if (msg.includes('logged in')) return tt.errLogin
+  if (msg.includes('does not exist')) return tt.errNotFound
+  if (msg.includes('Missing order ID')) return tt.errMissing
+  if (msg.includes('not approved')) return tt.errNotApproved
+  return tt.errorFallback
+}
+
+// Tiempo máximo verificando el pago antes de pedirle al cliente que vuelva a intentar
+const POLL_WINDOW_MS = 90_000
 
 const ThankYou = () => {
   const { t } = useLocale()
@@ -16,10 +36,15 @@ const ThankYou = () => {
   const orderId = searchParams.get('orderId') || ''
   const transactionId = searchParams.get('id') || undefined
 
-  const { data, isError, error } = useQuery({
+  const pollStart = useRef(Date.now())
+  const { data, isError, error, dataUpdatedAt, refetch, isFetching } = useQuery({
     queryKey: ['get-payment-status', orderId, transactionId],
     queryFn: async () => await getPaymentStatus({ orderId, transactionId }),
-    refetchInterval: (query) => (query.state.data === false ? 2000 : false),
+    refetchInterval: (query) =>
+      query.state.data === false &&
+      query.state.dataUpdatedAt - pollStart.current < POLL_WINDOW_MS
+        ? 2000
+        : false,
     retry: (failureCount, err) => {
       if (err instanceof Error && (
         err.message.includes('logged in') ||
@@ -40,9 +65,7 @@ const ThankYou = () => {
         <div className='flex flex-col items-center gap-4 text-center'>
           <h3 className='font-semibold text-xl'>{t.thankYou.errorTitle}</h3>
           <p className='text-sm text-zinc-600'>
-            {error instanceof Error
-              ? error.message
-              : t.thankYou.errorFallback}
+            {translateOrderError(error, t.thankYou)}
           </p>
           <Link href='/' className={buttonVariants({ variant: 'outline' })}>
             {t.thankYou.backHome}
@@ -59,6 +82,34 @@ const ThankYou = () => {
           <Loader2 className='h-8 w-8 animate-spin text-zinc-500' />
           <h3 className='font-semibold text-xl'>{t.thankYou.loadingTitle}</h3>
           <p>{t.thankYou.loadingDesc}</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (data === false && dataUpdatedAt - pollStart.current >= POLL_WINDOW_MS) {
+    return (
+      <div className='w-full mt-24 flex justify-center px-4'>
+        <div className='flex max-w-md flex-col items-center gap-3 text-center'>
+          <Clock className='h-8 w-8 text-zinc-500' />
+          <h3 className='font-semibold text-xl'>{t.thankYou.pendingTitle}</h3>
+          <p className='text-sm text-zinc-600'>{t.thankYou.pendingDesc}</p>
+          <div className='mt-2 flex flex-wrap justify-center gap-3'>
+            <button
+              type='button'
+              disabled={isFetching}
+              onClick={() => {
+                pollStart.current = Date.now()
+                refetch()
+              }}
+              className={buttonVariants()}>
+              {isFetching ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+              {t.thankYou.checkAgain}
+            </button>
+            <Link href='/' className={buttonVariants({ variant: 'outline' })}>
+              {t.thankYou.backHome}
+            </Link>
+          </div>
         </div>
       </div>
     )
@@ -111,11 +162,25 @@ const ThankYou = () => {
         </div>
 
         <div className='flex space-x-6 overflow-hidden mt-4 rounded-xl bg-gray-900/5 ring-1 ring-inset ring-gray-900/10 lg:rounded-2xl'>
-          <PhonePreview
-            croppedImageUrl={configuration.croppedImageUrl!}
-            color={color!}
-            customColorHex={configuration.customColorHex}
+          <CaseViewer
+            className='h-[460px] w-full bg-[radial-gradient(ellipse_at_50%_38%,#ffffff_0%,#f0f2f0_55%,#e3e7e4_100%)]'
             model={configuration.model}
+            material={configuration.material}
+            finish={configuration.finish}
+            colorHex={
+              configuration.customColorHex ??
+              COLORS.find((c) => c.value === color)?.hex ??
+              '#18181b'
+            }
+            image={configuration.croppedImageUrl ?? configuration.imageUrl}
+            fallback={
+              <PhonePreview
+                croppedImageUrl={configuration.croppedImageUrl!}
+                color={color!}
+                customColorHex={configuration.customColorHex}
+                model={configuration.model}
+              />
+            }
           />
         </div>
 

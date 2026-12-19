@@ -17,7 +17,11 @@ if (!connectionString) {
   throw new Error('DATABASE_URL is not configured')
 }
 
-const adapter = new PrismaNeon({ connectionString })
+// Producción y cualquier base remota (Neon) siguen usando el adaptador de Neon.
+// Solo una base Postgres local (desarrollo y pruebas) usa la conexión estándar de Prisma.
+const isLocalDb = /@(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(connectionString)
+const adapter = isLocalDb ? undefined : new PrismaNeon({ connectionString })
+const createClient = () => (adapter ? new PrismaClient({ adapter }) : new PrismaClient())
 
 declare global {
   var cachedPrisma: PrismaClient
@@ -26,10 +30,10 @@ declare global {
 let prisma: PrismaClient
 
 if (process.env.NODE_ENV === 'production') {
-  prisma = new PrismaClient({ adapter })
+  prisma = createClient()
 } else {
   if (!global.cachedPrisma) {
-    global.cachedPrisma = new PrismaClient({ adapter })
+    global.cachedPrisma = createClient()
   }
 
   prisma = global.cachedPrisma

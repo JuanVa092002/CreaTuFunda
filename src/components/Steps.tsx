@@ -1,13 +1,15 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useLocale } from './LanguageContext'
 
 const STEP_URLS = ['/upload', '/design', '/preview']
 
 const Steps = () => {
   const pathname = usePathname()
+  const configId = useSearchParams().get('id')
   const { t } = useLocale()
   const steps = t.steps.map((s, i) => ({ ...s, url: STEP_URLS[i] }))
 
@@ -19,6 +21,14 @@ const Steps = () => {
           pathname.endsWith(s.url)
         )
         const imgPath = `/snake-${i + 1}.png`
+        // Un paso ya completado se puede volver a abrir (el diseño conserva lo elegido)
+        const href = isCompleted
+          ? step.url === '/upload'
+            ? '/configure/upload'
+            : configId
+            ? `/configure${step.url}?id=${configId}`
+            : null
+          : null
 
         return (
           <li key={step.name} className='relative overflow-hidden lg:flex-1'>
@@ -34,10 +44,12 @@ const Steps = () => {
                 aria-hidden='true'
               />
 
-              <span
+              <StepWrapper
+                href={href}
                 className={cn(
                   i !== 0 ? 'lg:pl-9' : '',
-                  'flex items-center px-6 py-4 text-sm font-medium'
+                  'flex items-center px-6 py-4 text-sm font-medium',
+                  href && 'hover:bg-zinc-50 transition-colors'
                 )}>
                 <span className='flex-shrink-0'>
                   <img
@@ -64,7 +76,7 @@ const Steps = () => {
                     {step.description}
                   </span>
                 </span>
-              </span>
+              </StepWrapper>
 
               {/* separator */}
               {i !== 0 ? (
@@ -89,5 +101,22 @@ const Steps = () => {
     </ol>
   )
 }
+
+const StepWrapper = ({
+  href,
+  className,
+  children,
+}: {
+  href: string | null
+  className?: string
+  children: React.ReactNode
+}) =>
+  href ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  )
 
 export default Steps

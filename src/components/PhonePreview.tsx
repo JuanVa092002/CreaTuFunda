@@ -23,7 +23,14 @@ const PhonePreview = ({
 }) => {
   const matchedColor = COLORS.find((c) => c.value === color)
   const colorHex = customColorHex ?? matchedColor?.hex ?? '#18181b'
-  const frameSrc = `/clearphone-models/${model ?? 'iphone16pro'}.png`
+  // Los modelos más nuevos aún no tienen foto propia: usan la del más parecido
+  const frameModel =
+    model === 'iphone17'
+      ? 'iphone16'
+      : model && /^iphone1[78]pro/.test(model)
+      ? 'iphone16pro'
+      : model ?? 'iphone16pro'
+  const frameSrc = `/clearphone-models/${frameModel}.png`
 
   return (
     <AspectRatio ratio={3000 / 2001} className='relative'>

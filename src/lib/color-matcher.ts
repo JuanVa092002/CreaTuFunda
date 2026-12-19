@@ -12,7 +12,8 @@ export type ImageColorProfile = RgbColor &
 
 export type AnalyzedImageResult = {
   profile: ImageColorProfile
-  trimmedUrl: string
+  // null = no había bordes que recortar: se usa la foto original, sin recomprimir
+  trimmedUrl: string | null
   transparentUrl: string | null
   hasUniformBackground: boolean
   trimApplied: boolean
@@ -123,6 +124,23 @@ export function isSameColorFamily(
   return hueDiff <= 42
 }
 
+// Lado mayor de las imágenes que se generan para imprimir (recorte y fondo transparente).
+// El análisis se hace en pequeño (rápido) pero el resultado conserva el detalle de la foto.
+const OUTPUT_MAX_DIM = 2400
+
+function canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : null), 'image/png')
+  })
+}
+
+/** Libera las imágenes temporales generadas por analyzeAndCleanImage. */
+export function releaseAnalyzedImage(result: AnalyzedImageResult | null) {
+  for (const url of [result?.trimmedUrl, result?.transparentUrl]) {
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+  }
+}
+
 /**
  * Analyzes an uploaded image:
  * 1. Detects and trims any thin artificial screenshot/Canva border frame around edges.
@@ -230,27 +248,50 @@ export async function analyzeAndCleanImage(
     const alreadyTransparentRatio = 1 - opaqueCount / Math.max(1, totalRefSamples)
     const edgeUniformity = uniformMatches / Math.max(1, opaqueCount)
 
-    // 2. Detect thin artificial border frame on each edge independently (up to 10px)
+    // 2. Detect thin artificial border frame on each edge independently (up to 10px).
+    // Una línea es marco solo si es de un color parejo y distinto del contenido de más
+    // adentro; así las fotos normales (bordes variados, cielo, pasto) no se recortan.
     const maxBorderCheck = Math.min(10, Math.floor(Math.min(W, H) * 0.04))
-    const detectEdgeTrim = (side: 'top' | 'bottom' | 'left' | 'right') => {
-      let trim = 0
+    type Side = 'top' | 'bottom' | 'left' | 'right'
+    const lineStats = (side: Side, d: number) => {
       const len = side === 'top' || side === 'bottom' ? W : H
+      const px: number[] = []
+      let r = 0
+      let g = 0
+      let b = 0
+      for (let k = maxBorderCheck; k < len - maxBorderCheck; k += 4) {
+        const x = side === 'left' ? d : side === 'right' ? W - 1 - d : k
+        const y = side === 'top' ? d : side === 'bottom' ? H - 1 - d : k
+        const idx = (y * W + x) * 4
+        if (data[idx + 3] < 128) continue
+        px.push(idx)
+        r += data[idx]
+        g += data[idx + 1]
+        b += data[idx + 2]
+      }
+      if (px.length === 0) return null
+      const mean = { r: r / px.length, g: g / px.length, b: b / px.length }
+      let near = 0
+      for (const idx of px) {
+        if (rgbDist(mean, data[idx], data[idx + 1], data[idx + 2]) <= 28) near++
+      }
+      return { mean, uniform: near / px.length }
+    }
+    const detectEdgeTrim = (side: Side) => {
+      if (maxBorderCheck < 1) return 0
+      const inner = lineStats(side, maxBorderCheck + 2)
+      if (!inner) return 0
+      let trim = 0
       for (let d = 0; d < maxBorderCheck; d++) {
-        let diff = 0
-        let count = 0
-        for (let k = maxBorderCheck; k < len - maxBorderCheck; k += 4) {
-          const x = side === 'left' ? d : side === 'right' ? W - 1 - d : k
-          const y = side === 'top' ? d : side === 'bottom' ? H - 1 - d : k
-          const idx = (y * W + x) * 4
-          if (data[idx + 3] < 128) continue
-          count++
-          if (rgbDist(bgRgb, data[idx], data[idx + 1], data[idx + 2]) > 32) {
-            diff++
-          }
+        const line = lineStats(side, d)
+        if (
+          !line ||
+          line.uniform < 0.9 ||
+          rgbDist(inner.mean, line.mean.r, line.mean.g, line.mean.b) <= 40
+        ) {
+          break
         }
-        if (count > 0 && diff / count > 0.25) {
-          trim = d + 1
-        }
+        trim = d + 1
       }
       return trim
     }
@@ -271,7 +312,25 @@ export async function analyzeAndCleanImage(
     const trimCtx = trimCanvas.getContext('2d', { willReadFrequently: true })
     if (!trimCtx) return null
     trimCtx.drawImage(srcCanvas, trimLeft, trimTop, cropW, cropH, 0, 0, cropW, cropH)
-    const trimmedUrl = trimCanvas.toDataURL('image/png')
+
+    // Mismo recorte, pero sobre la foto original a alta resolución (para imprimir)
+    const fx = img.width / W
+    const fy = img.height / H
+    const srcX = Math.round(trimLeft * fx)
+    const srcY = Math.round(trimTop * fy)
+    const srcW = Math.max(8, img.width - srcX - Math.round(trimRight * fx))
+    const srcH = Math.max(8, img.height - srcY - Math.round(trimBottom * fy))
+    const outScale = Math.min(1, OUTPUT_MAX_DIM / Math.max(srcW, srcH))
+    const outW = Math.max(8, Math.round(srcW * outScale))
+    const outH = Math.max(8, Math.round(srcH * outScale))
+    const outCanvas = document.createElement('canvas')
+    outCanvas.width = outW
+    outCanvas.height = outH
+    const outCtx = outCanvas.getContext('2d', { willReadFrequently: true })
+    if (!outCtx) return null
+    outCtx.imageSmoothingQuality = 'high'
+    outCtx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH)
+    const trimmedUrl = trimApplied ? await canvasToObjectUrl(outCanvas) : null
 
     const hsl = rgbToHsl(bgRgb)
     const hex = rgbToHex(bgRgb)
@@ -342,31 +401,38 @@ export async function analyzeAndCleanImage(
         }
       }
 
-      // Apply removal + 1px anti-aliased edge feather on adjacent pixels close to bgRgb
-      for (let i = 0; i < N; i++) {
-        if (removeMask[i]) {
-          px[i * 4 + 3] = 0
-          continue
-        }
-        const x = i % cropW
-        const y = (i - x) / cropW
-        const nearRemoved =
-          (x > 0 && removeMask[i - 1]) ||
-          (x < cropW - 1 && removeMask[i + 1]) ||
-          (y > 0 && removeMask[i - cropW]) ||
-          (y < cropH - 1 && removeMask[i + cropW])
-        if (nearRemoved) {
-          const pIdx = i * 4
-          const dist = rgbDist(bgRgb, px[pIdx], px[pIdx + 1], px[pIdx + 2])
-          if (dist < 65) {
-            px[pIdx + 3] = Math.round(((dist - softTol) / 35) * px[pIdx + 3])
-            px[pIdx + 3] = Math.max(0, Math.min(255, px[pIdx + 3]))
+      // La máscara (calculada en pequeño) se aplica a la imagen en alta resolución: dentro de
+      // las zonas de fondo decide el color real de cada píxel, así los trazos finos que en
+      // pequeño no se distinguían se conservan y el contorno queda suave, sin dientes
+      const outData = outCtx.getImageData(0, 0, outW, outH)
+      const op = outData.data
+      const sx = cropW / outW
+      const sy = cropH / outH
+      for (let oy = 0; oy < outH; oy++) {
+        const ay = Math.min(cropH - 1, Math.max(0, (oy + 0.5) * sy - 0.5))
+        const y0 = Math.floor(ay)
+        const y1 = Math.min(cropH - 1, y0 + 1)
+        const ty = ay - y0
+        for (let ox = 0; ox < outW; ox++) {
+          const ax = Math.min(cropW - 1, Math.max(0, (ox + 0.5) * sx - 0.5))
+          const x0 = Math.floor(ax)
+          const x1 = Math.min(cropW - 1, x0 + 1)
+          const tx = ax - x0
+          const m =
+            (removeMask[y0 * cropW + x0] * (1 - tx) + removeMask[y0 * cropW + x1] * tx) * (1 - ty) +
+            (removeMask[y1 * cropW + x0] * (1 - tx) + removeMask[y1 * cropW + x1] * tx) * ty
+          if (m <= 0) continue
+          const pIdx = (oy * outW + ox) * 4
+          const dist = rgbDist(bgRgb, op[pIdx], op[pIdx + 1], op[pIdx + 2])
+          if (dist <= softTol) op[pIdx + 3] = 0
+          else if (dist < 65) {
+            op[pIdx + 3] = Math.max(0, Math.min(255, Math.round(((dist - softTol) / 35) * op[pIdx + 3])))
           }
         }
       }
 
-      trimCtx.putImageData(cleanImgData, 0, 0)
-      transparentUrl = trimCanvas.toDataURL('image/png')
+      outCtx.putImageData(outData, 0, 0)
+      transparentUrl = await canvasToObjectUrl(outCanvas)
     }
 
     return {
