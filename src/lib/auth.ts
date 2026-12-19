@@ -1,4 +1,5 @@
 import { db } from '@/db'
+import { isAuthConfigured } from './auth-config'
 
 export type SessionUser = {
   id: string
@@ -10,9 +11,7 @@ export type SessionUser = {
  * are missing the app keeps rendering, and every authenticated surface falls
  * back to a signed-out state instead of crashing.
  */
-export const isAuthConfigured = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
-)
+export { isAuthConfigured }
 
 /**
  * Reads the Clerk user id from the request session. Returns null when auth is
@@ -26,6 +25,9 @@ export async function getSessionUserId(): Promise<string | null> {
     const { userId } = await auth()
     return userId ?? null
   } catch (error) {
+    // Deja pasar las señales internas de Next (página dinámica, redirecciones)
+    const { unstable_rethrow } = await import('next/navigation')
+    unstable_rethrow(error)
     console.error('[auth] unable to read the Clerk session', error)
     return null
   }

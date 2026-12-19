@@ -1,19 +1,31 @@
+import type { Metadata } from 'next'
 import { db } from '@/db'
 import { buttonVariants } from '@/components/ui/button'
-import { getMessages } from '@/lib/i18n'
-import { getLocale } from '@/lib/i18n-server'
+import { getMessages, normalizeLocale } from '@/lib/i18n'
+import { pageMetadata } from '@/lib/utils'
 import { Lock } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import DesignConfigurator from './DesignConfigurator'
 
 interface PageProps {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{
     [key: string]: string | string[] | undefined
   }>
 }
 
-const Page = async ({ searchParams }: PageProps) => {
+// Diseño de un cliente: no se indexa en buscadores
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const locale = normalizeLocale((await params).locale)
+  return pageMetadata({ title: getMessages(locale).meta.designTitle, locale, noIndex: true })
+}
+
+const Page = async ({ params, searchParams }: PageProps) => {
   const { id } = await searchParams
 
   if (!id || typeof id !== 'string') {
@@ -34,7 +46,7 @@ const Page = async ({ searchParams }: PageProps) => {
     select: { id: true },
   })
   if (paidOrder) {
-    const t = getMessages(await getLocale())
+    const t = getMessages(normalizeLocale((await params).locale))
     return (
       <div className='mx-auto my-24 flex max-w-md flex-col items-center gap-4 text-center'>
         <div className='flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700'>

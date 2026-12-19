@@ -190,6 +190,8 @@ const DesignPreview = ({
                 style={{ backgroundColor: colorHex }}
                 model={model}
                 imgSrc={configuration.croppedImageUrl ?? configuration.imageUrl}
+                sizes='220px'
+                alt={modelLabel ?? ''}
               />
             }
           />

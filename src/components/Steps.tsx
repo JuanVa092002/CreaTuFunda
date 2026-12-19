@@ -1,11 +1,17 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useLocale } from './LanguageContext'
+import snake1 from '@public/snake-1.png'
+import snake2 from '@public/snake-2.png'
+import snake3 from '@public/snake-3.png'
 
 const STEP_URLS = ['/upload', '/design', '/preview']
+// Se muestran a 80 px: antes se descargaban los originales de 600 px (705 KB entre las tres)
+const STEP_IMAGES = [snake1, snake2, snake3]
 
 const Steps = () => {
   const pathname = usePathname()
@@ -20,7 +26,6 @@ const Steps = () => {
         const isCompleted = steps.slice(i + 1).some((s) =>
           pathname.endsWith(s.url)
         )
-        const imgPath = `/snake-${i + 1}.png`
         // Un paso ya completado se puede volver a abrir (el diseño conserva lo elegido)
         const href = isCompleted
           ? step.url === '/upload'
@@ -52,8 +57,11 @@ const Steps = () => {
                   href && 'hover:bg-zinc-50 transition-colors'
                 )}>
                 <span className='flex-shrink-0'>
-                  <img
-                    src={imgPath}
+                  <Image
+                    src={STEP_IMAGES[i]}
+                    sizes='80px'
+                    priority
+                    alt=''
                     className={cn(
                       'flex h-20 w-20 object-contain items-center justify-center',
                       {

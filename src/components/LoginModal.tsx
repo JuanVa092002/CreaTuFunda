@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from './ui/dialog'
 import Image from 'next/image'
+import snake1 from '@public/snake-1.png'
 import { buttonVariants } from './ui/button'
 import { useLocale } from './LanguageContext'
 
@@ -36,10 +37,11 @@ const LoginModal = ({
         <DialogHeader>
           <div className='relative mx-auto w-24 h-24 mb-2'>
             <Image
-              src='/snake-1.png'
+              src={snake1}
               alt='CreaTuFunda'
               className='object-contain'
               fill
+              sizes='96px'
             />
           </div>
           <DialogTitle className='text-3xl text-center font-bold tracking-tight text-gray-900'>

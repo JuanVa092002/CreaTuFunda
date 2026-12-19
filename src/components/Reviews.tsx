@@ -1,20 +1,25 @@
 'use client'
 
 import { HTMLAttributes, useEffect, useRef, useState } from 'react'
+import Image, { type StaticImageData } from 'next/image'
 import MaxWidthWrapper from './MaxWidthWrapper'
 import { useInView } from '@/hooks/useInView'
 import { cn } from '@/lib/utils'
 import Phone from './Phone'
 import { useLocale } from './LanguageContext'
+import t1 from '@public/testimonials/1.jpg'
+import t2 from '@public/testimonials/2.jpg'
+import t3 from '@public/testimonials/3.jpg'
+import t4 from '@public/testimonials/4.jpg'
+import t5 from '@public/testimonials/5.jpg'
+import t6 from '@public/testimonials/6.jpg'
+import peopleBuying from '@public/what-people-are-buying.png'
+import peopleBuyingEs from '@public/what-people-are-buying-es.png'
 
-const PHONES = [
-  '/testimonials/1.jpg',
-  '/testimonials/2.jpg',
-  '/testimonials/3.jpg',
-  '/testimonials/4.jpg',
-  '/testimonials/5.jpg',
-  '/testimonials/6.jpg',
-]
+const PHONES: StaticImageData[] = [t1, t2, t3, t4, t5, t6]
+
+// Ancho de cada teléfono: una columna en el celular, dos en tableta y tres en escritorio
+const PHONE_SIZES = '(max-width: 768px) 85vw, (max-width: 1024px) 40vw, 280px'
 
 function splitArray<T>(array: Array<T>, numParts: number) {
   const result: Array<Array<T>> = []
@@ -36,7 +41,7 @@ function ReviewColumn({
   reviewClassName,
   msPerPixel = 0,
 }: {
-  reviews: string[]
+  reviews: StaticImageData[]
   className?: string
   reviewClassName?: (reviewIndex: number) => string
   msPerPixel?: number
@@ -76,7 +81,7 @@ function ReviewColumn({
 }
 
 interface ReviewProps extends HTMLAttributes<HTMLDivElement> {
-  imgSrc: string
+  imgSrc: StaticImageData
 }
 
 function Review({ imgSrc, className, ...props }: ReviewProps) {
@@ -102,7 +107,7 @@ function Review({ imgSrc, className, ...props }: ReviewProps) {
       )}
       style={{ animationDelay }}
       {...props}>
-      <Phone imgSrc={imgSrc} />
+      <Phone imgSrc={imgSrc} sizes={PHONE_SIZES} />
     </div>
   )
 }
@@ -157,14 +162,12 @@ export function Reviews() {
 
   return (
     <MaxWidthWrapper className='relative max-w-5xl'>
-      <img
+      <Image
         aria-hidden='true'
-        src={
-          locale === 'es'
-            ? '/what-people-are-buying-es.png'
-            : '/what-people-are-buying.png'
-        }
+        src={locale === 'es' ? peopleBuyingEs : peopleBuying}
+        sizes='193px'
         className='w-[193px] h-auto absolute select-none hidden xl:block -left-32 top-1/3'
+        alt=''
       />
 
       <ReviewGrid />

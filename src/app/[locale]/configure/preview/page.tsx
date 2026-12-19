@@ -1,4 +1,7 @@
+import type { Metadata } from 'next'
 import { db } from '@/db'
+import { getMessages, normalizeLocale } from '@/lib/i18n'
+import { pageMetadata } from '@/lib/utils'
 import { getSessionUser, isAuthConfigured } from '@/lib/auth'
 import { isPaymentsEnabled } from '@/lib/stripe'
 import { getWompiUsdToCopRate, isWompiEnabled } from '@/lib/wompi'
@@ -9,6 +12,16 @@ interface PageProps {
   searchParams: Promise<{
     [key: string]: string | string[] | undefined
   }>
+}
+
+// Diseño de un cliente: no se indexa en buscadores
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const locale = normalizeLocale((await params).locale)
+  return pageMetadata({ title: getMessages(locale).meta.previewTitle, locale, noIndex: true })
 }
 
 const Page = async ({ searchParams }: PageProps) => {

@@ -14,7 +14,8 @@ const Footer = () => {
 
         <div className='h-full flex flex-col md:flex-row md:justify-between justify-center items-center'>
           <div className='text-center md:text-left pb-2 md:pb-0'>
-            <p className='text-sm text-muted-foreground'>
+            {/* La página se genera al publicar: el año se actualiza en el navegador sin aviso de React */}
+            <p className='text-sm text-muted-foreground' suppressHydrationWarning>
               &copy; {new Date().getFullYear()} {t.footer.rights}
             </p>
           </div>

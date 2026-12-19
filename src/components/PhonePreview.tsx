@@ -1,7 +1,9 @@
 'use client'
 
 import { CaseColor, PhoneModel } from '@prisma/client'
+import Image from 'next/image'
 import { AspectRatio } from './ui/aspect-ratio'
+import CloudImage from './CloudImage'
 import { COLORS } from '@/validators/option-validator'
 
 // 12-point chamfered polygon sitting squarely along the mid-bezel of
@@ -50,18 +52,23 @@ const PhonePreview = ({
             transform:
               'translate(-50%, -50%) skewX(11.3deg) skewY(-8.6deg)',
           }}>
-          <img
+          <CloudImage
             src={croppedImageUrl}
+            fill
+            sizes='(max-width: 768px) 25vw, 180px'
             alt='custom case design'
-            className='h-full w-full object-cover'
+            className='object-cover'
           />
         </div>
       </div>
 
       <div className='relative h-full w-full z-40 pointer-events-none'>
-        <img
+        <Image
           alt='phone'
           src={frameSrc}
+          width={3000}
+          height={2001}
+          sizes='(max-width: 768px) 100vw, 640px'
           className='pointer-events-none h-full w-full antialiased rounded-md'
         />
       </div>

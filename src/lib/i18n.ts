@@ -1,14 +1,34 @@
-export type Locale = 'es' | 'en'
+import type { Locale } from './locale'
 
-export const DEFAULT_LOCALE: Locale = 'es'
-export const LOCALE_COOKIE = 'lang'
-
-export function normalizeLocale(value?: string | null): Locale {
-  return value === 'en' ? 'en' : 'es'
-}
+export {
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  LOCALES,
+  isLocale,
+  normalizeLocale,
+  type Locale,
+} from './locale'
 
 export const MESSAGES = {
   es: {
+    meta: {
+      title: 'CreaTuFunda | Fundas personalizadas para iPhone con tu foto',
+      description:
+        'Diseña tu funda personalizada para iPhone con tu propia foto en segundos. Silicona o policarbonato, material resistente de alta calidad y garantía de impresión de 5 años.',
+      uploadTitle: 'Sube tu foto y diseña tu funda',
+      uploadDescription:
+        'Sube una foto (PNG, JPG o WEBP) y ve en segundos cómo queda en tu funda personalizada para iPhone.',
+      designTitle: 'Personaliza tu funda',
+      previewTitle: 'Resumen de tu funda',
+      thankYouTitle: 'Gracias por tu compra',
+      dashboardTitle: 'Panel de pedidos',
+      signInTitle: 'Iniciar sesión',
+      signUpTitle: 'Crear cuenta',
+      notFoundTitle: 'Página no encontrada',
+      productName: 'Funda personalizada para iPhone',
+      productDescription:
+        'Funda para iPhone impresa con tu propia foto. Silicona o policarbonato, acabado liso o texturizado.',
+    },
     navbar: {
       signUp: 'Registrarse',
       login: 'Iniciar sesión',
@@ -287,6 +307,24 @@ export const MESSAGES = {
     },
   },
   en: {
+    meta: {
+      title: 'CreaTuFunda | Custom iPhone cases with your photo',
+      description:
+        'Design your custom iPhone case with your own photo in seconds. Silicone or polycarbonate, durable high-quality material and a 5-year print warranty.',
+      uploadTitle: 'Upload your photo and design your case',
+      uploadDescription:
+        'Upload a photo (PNG, JPG or WEBP) and see in seconds how it looks on your custom iPhone case.',
+      designTitle: 'Customize your case',
+      previewTitle: 'Your case summary',
+      thankYouTitle: 'Thank you for your order',
+      dashboardTitle: 'Orders dashboard',
+      signInTitle: 'Sign in',
+      signUpTitle: 'Create account',
+      notFoundTitle: 'Page not found',
+      productName: 'Custom iPhone case',
+      productDescription:
+        'iPhone case printed with your own photo. Silicone or polycarbonate, smooth or textured finish.',
+    },
     navbar: {
       signUp: 'Sign up',
       login: 'Login',

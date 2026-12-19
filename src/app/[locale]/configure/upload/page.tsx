@@ -113,7 +113,7 @@ const Page = () => {
             <div
               className='h-full w-full flex-1 flex flex-col items-center justify-center'
               {...getRootProps()}>
-              <input {...getInputProps()} />
+              <input {...getInputProps()} aria-label={t.upload.clickToUpload} />
               {isDragOver ? (
                 <MousePointerSquareDashed className='h-6 w-6 text-zinc-500 mb-2' />
               ) : isUploading || isPending ? (

@@ -1,12 +1,13 @@
+'use client'
+
 import MaxWidthWrapper from '@/components/MaxWidthWrapper'
+import { useLocale } from '@/components/LanguageContext'
 import { buttonVariants } from '@/components/ui/button'
-import { getMessages } from '@/lib/i18n'
-import { getLocale } from '@/lib/i18n-server'
 import Link from 'next/link'
 
 // Página 404 en el idioma del cliente (la de Next.js venía solo en inglés)
-export default async function NotFound() {
-  const t = getMessages(await getLocale())
+export default function NotFound() {
+  const { t } = useLocale()
 
   return (
     <MaxWidthWrapper className='flex flex-1 flex-col items-center justify-center py-24 text-center'>

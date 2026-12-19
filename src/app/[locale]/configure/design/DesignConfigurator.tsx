@@ -5,6 +5,7 @@ import { AspectRatio } from '@/components/ui/aspect-ratio'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn, formatPrice } from '@/lib/utils'
 import NextImage from 'next/image'
+import CloudImage from '@/components/CloudImage'
 import { Rnd } from 'react-rnd'
 import { RadioGroup } from '@headlessui/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -466,6 +467,7 @@ const DesignConfigurator = ({
             aria-hidden={view !== '3d'}>
             <CaseViewer
               active={view === '3d'}
+              allowSoftwareRendering
               className='h-full w-full'
               model={options.model.value}
               material={options.material.value}
@@ -482,6 +484,8 @@ const DesignConfigurator = ({
             className='pointer-events-none relative z-50 aspect-[896/1831] w-full'>
             <NextImage
               fill
+              priority
+              sizes='240px'
               alt={`${options.model.label} phone case`}
               src={`/phone-templates/${options.model.value}.png`}
               className='pointer-events-none z-50 select-none'
@@ -521,10 +525,11 @@ const DesignConfigurator = ({
             topLeft: <HandleComponent />,
           }}>
           <div className='relative w-full h-full'>
-            <NextImage
+            <CloudImage
               src={activeDisplayUrl}
-              unoptimized={/^(data|blob):/.test(activeDisplayUrl)}
               fill
+              priority
+              sizes='(max-width: 640px) 90vw, 600px'
               alt='your image'
               className='pointer-events-none'
             />
@@ -647,6 +652,7 @@ const DesignConfigurator = ({
                       <Button
                         variant='outline'
                         role='combobox'
+                        aria-label={`${t.design.modelLabel}: ${options.model.label}`}
                         className='w-full justify-between'>
                         <span className='flex items-center gap-2'>
                           {options.model.label}

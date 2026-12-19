@@ -19,7 +19,7 @@ const LanguageToggle = () => {
         className={cn(
           'rounded px-2 py-1 transition-colors',
           locale === 'es'
-            ? 'bg-green-600 text-white'
+            ? 'bg-green-700 text-white'
             : 'text-zinc-600 hover:text-zinc-900'
         )}>
         ES
@@ -30,7 +30,7 @@ const LanguageToggle = () => {
         className={cn(
           'rounded px-2 py-1 transition-colors',
           locale === 'en'
-            ? 'bg-green-600 text-white'
+            ? 'bg-green-700 text-white'
             : 'text-zinc-600 hover:text-zinc-900'
         )}>
         EN

@@ -21,6 +21,9 @@ type CaseViewerProps = {
   fallback?: ReactNode
   // false = el visor está oculto: deja de dibujar y no recibe toques ni clics
   active?: boolean
+  // true = el cliente pidió el 3D (botón "Vista 3D"): se muestra aunque el equipo no tenga
+  // aceleración gráfica. Si se abre solo (resumen, gracias), en ese caso se usa `fallback`.
+  allowSoftwareRendering?: boolean
 }
 
 class GLBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -33,10 +36,18 @@ class GLBoundary extends Component<{ fallback: ReactNode; children: ReactNode },
   }
 }
 
-function supportsWebGL() {
+// failIfMajorPerformanceCaveat: el navegador rechaza el contexto si solo puede dibujar
+// por software (sin GPU), donde el 3D a 60 cuadros por segundo bloquea la página
+function supportsWebGL(allowSoftwareRendering: boolean) {
   try {
     const c = document.createElement('canvas')
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'))
+    const attrs: WebGLContextAttributes = {
+      failIfMajorPerformanceCaveat: !allowSoftwareRendering,
+    }
+    const gl = c.getContext('webgl2', attrs) || c.getContext('webgl', attrs)
+    // Libera el contexto de prueba en el acto (los navegadores limitan cuántos hay abiertos)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return Boolean(gl)
   } catch {
     return false
   }
@@ -52,6 +63,7 @@ export default function CaseViewer({
   controls = true,
   fallback = null,
   active = true,
+  allowSoftwareRendering = false,
 }: CaseViewerProps) {
   const { t, locale } = useLocale()
   const [preset, setPreset] = useState<ViewPreset>('back')
@@ -60,13 +72,25 @@ export default function CaseViewer({
   const [hintVisible, setHintVisible] = useState(true)
   const drag = useRef<DragState>({ yaw: 0, pitch: 0, dragging: false })
   const last = useRef<{ x: number; y: number } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  // Fuera de pantalla (p. ej. al bajar a pagar en el celular) no se dibuja
+  const [inView, setInView] = useState(true)
 
-  useEffect(() => setWebgl(supportsWebGL()), [])
+  useEffect(() => setWebgl(supportsWebGL(allowSoftwareRendering)), [allowSoftwareRendering])
   const onReady = useCallback(() => setReady(true), [])
+
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [webgl])
 
   const onPointerDown = (e: React.PointerEvent) => {
     last.current = { x: e.clientX, y: e.clientY }
     drag.current.dragging = true
+    drag.current.wake?.()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     setHintVisible(false)
   }
@@ -89,7 +113,7 @@ export default function CaseViewer({
   if (webgl === false) return <>{fallback}</>
 
   return (
-    <div className={cn('relative select-none', className)}>
+    <div ref={rootRef} className={cn('relative select-none', className)}>
       <div
         className='absolute inset-0 cursor-grab active:cursor-grabbing'
         style={{ touchAction: 'pan-y' }}
@@ -108,7 +132,7 @@ export default function CaseViewer({
               preset={preset}
               drag={drag}
               onReady={onReady}
-              paused={!active}
+              paused={!active || !inView}
               locale={locale}
             />
           )}
@@ -141,6 +165,7 @@ export default function CaseViewer({
                   setPreset(p)
                   drag.current.yaw = 0
                   drag.current.pitch = 0
+                  drag.current.wake?.()
                 }}
                 aria-pressed={preset === p}
                 className={cn(

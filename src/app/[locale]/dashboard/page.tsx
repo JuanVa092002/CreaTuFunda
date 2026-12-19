@@ -20,14 +20,25 @@ import { formatPrice } from '@/lib/utils'
 import { getSessionUser } from '@/lib/auth'
 import { isPaymentsEnabled } from '@/lib/stripe'
 import { isWompiEnabled } from '@/lib/wompi'
-import { getLocale } from '@/lib/i18n-server'
-import { getMessages } from '@/lib/i18n'
+import { getMessages, normalizeLocale } from '@/lib/i18n'
+import { pageMetadata } from '@/lib/utils'
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import StatusDropdown from './StatusDropdown'
 
-const Page = async () => {
+// Panel de administración: no se indexa en buscadores
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<Metadata> {
+  const locale = normalizeLocale((await params).locale)
+  return pageMetadata({ title: getMessages(locale).meta.dashboardTitle, locale, noIndex: true })
+}
+
+const Page = async ({ params }: { params: Promise<{ locale: string }> }) => {
   const user = await getSessionUser()
-  const locale = await getLocale()
+  const locale = normalizeLocale((await params).locale)
   const t = getMessages(locale).dashboard
 
   const ADMIN_EMAIL = process.env.ADMIN_EMAIL

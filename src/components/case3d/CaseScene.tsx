@@ -10,7 +10,8 @@ import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ContactShadows, Environment, Lightformer, RoundedBox } from '@react-three/drei'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { cloudinaryUrl, isCloudinaryUrl } from '@/lib/cloudinary-image'
 import { getCaseSpec, HAS_DYNAMIC_ISLAND, OPTICS, TEMPLATE_AR, type CaseSpec } from './specs'
 import {
   offsetPoly,
@@ -27,7 +28,8 @@ import {
 export type { CaseMaterialKind }
 export type CaseFinishKind = 'smooth' | 'textured'
 export type ViewPreset = 'back' | 'side' | 'front'
-export type DragState = { yaw: number; pitch: number; dragging: boolean }
+// wake: lo registra el visor para que un toque lo saque del reposo
+export type DragState = { yaw: number; pitch: number; dragging: boolean; wake?: () => void }
 
 export type CaseSceneProps = {
   model: string | null | undefined
@@ -42,6 +44,14 @@ export type CaseSceneProps = {
   paused?: boolean
   locale?: 'es' | 'en'
 }
+
+type CaseModelProps = CaseSceneProps & {
+  sleeping: boolean
+  onSleep: () => void
+}
+
+// Segundos sin interacción antes de que el balanceo se apague y el visor deje de dibujar
+const IDLE_BEFORE_REST = 8
 
 const CASE_HEIGHT_UNITS = 2.3
 const PRESET_YAW: Record<ViewPreset, number> = {
@@ -302,7 +312,7 @@ function useDesignTexture(image: string | HTMLCanvasElement | null, colorHex: st
     let alive = true
     if (!image) setSource(null)
     else if (typeof image === 'string') {
-      loadImage(image)
+      loadImage(isCloudinaryUrl(image) ? cloudinaryUrl(image, { width: 1024 }) : image)
         .then((img) => alive && setSource(img))
         .catch(() => alive && setSource(null))
     } else setSource(image)
@@ -386,12 +396,39 @@ function lockScreenTexture(design: HTMLCanvasElement, model: string, locale: str
 
 // ---------------------------------------------------------------- modelo
 
-function CaseModel({ model, material, finish, colorHex, image, preset, drag, onReady, locale = 'es' }: CaseSceneProps) {
+function CaseModel({
+  model,
+  material,
+  finish,
+  colorHex,
+  image,
+  preset,
+  drag,
+  onReady,
+  paused,
+  sleeping,
+  onSleep,
+  locale = 'es',
+}: CaseModelProps) {
   const spec = getCaseSpec(model)
   const built = useMemo(() => buildCase(spec, material), [spec, material])
   const { texture, ready } = useDesignTexture(image, colorHex)
   const group = useRef<THREE.Group>(null)
   const pulse = useRef(0)
+  // Reposo: tras unos segundos sin tocarla, el balanceo se apaga suavemente y el visor
+  // deja de dibujar; un toque, un cambio de vista o de diseño lo vuelve a animar
+  const lastActive = useRef(0)
+  const resetIdle = useRef(true)
+  const sway = useRef(1)
+
+  useEffect(() => {
+    resetIdle.current = true
+  }, [preset, model, material, finish, colorHex, texture, paused, sleeping])
+
+  // La textura puede terminar de cargar con el visor en reposo: se despierta para mostrarla
+  useEffect(() => {
+    drag.current.wake?.()
+  }, [texture, drag])
   const screenTex = useMemo(
     () =>
       lockScreenTexture(
@@ -555,12 +592,19 @@ function CaseModel({ model, material, finish, colorHex, image, preset, drag, onR
     if (!g) return
     const t = state.clock.elapsedTime
     const d = drag.current
-    const idleYaw = d.dragging ? 0 : Math.sin(t * 0.55) * 0.09
+    if (resetIdle.current || d.dragging) {
+      lastActive.current = t
+      resetIdle.current = false
+    }
+    const resting = t - lastActive.current > IDLE_BEFORE_REST
+    sway.current = THREE.MathUtils.damp(sway.current, resting ? 0 : 1, 1.2, dt)
+    const a = sway.current
+    const idleYaw = d.dragging ? 0 : Math.sin(t * 0.55) * 0.09 * a
     const targetYaw = PRESET_YAW[preset] + d.yaw + idleYaw
-    const targetPitch = -0.07 + d.pitch + (d.dragging ? 0 : Math.sin(t * 0.43) * 0.025)
+    const targetPitch = -0.07 + d.pitch + (d.dragging ? 0 : Math.sin(t * 0.43) * 0.025 * a)
     g.rotation.y = THREE.MathUtils.damp(g.rotation.y, targetYaw, 5, dt)
     g.rotation.x = THREE.MathUtils.damp(g.rotation.x, targetPitch, 5, dt)
-    g.position.y = 0.08 + Math.sin(t * 0.9) * 0.022
+    g.position.y = 0.08 + Math.sin(t * 0.9) * 0.022 * a
     if (!d.dragging) {
       d.yaw = THREE.MathUtils.damp(d.yaw, 0, 1.6, dt)
       d.pitch = THREE.MathUtils.damp(d.pitch, 0, 2.5, dt)
@@ -568,6 +612,21 @@ function CaseModel({ model, material, finish, colorHex, image, preset, drag, onR
     pulse.current = THREE.MathUtils.damp(pulse.current, 0, 5, dt)
     const s = (CASE_HEIGHT_UNITS / built.H) * (1 + 0.035 * Math.sin(pulse.current * Math.PI))
     g.scale.setScalar(s)
+
+    // Quieta del todo: deja de dibujar hasta la próxima interacción
+    if (
+      resting &&
+      !sleeping &&
+      a < 0.002 &&
+      !d.dragging &&
+      Math.abs(d.yaw) < 0.001 &&
+      Math.abs(d.pitch) < 0.001 &&
+      pulse.current < 0.001 &&
+      Math.abs(g.rotation.y - targetYaw) < 0.001 &&
+      Math.abs(g.rotation.x - targetPitch) < 0.001
+    ) {
+      onSleep()
+    }
   })
 
   const { W, H, P, island, shift, islandH, lensH, phoneBackZ, phoneMidZ } = built
@@ -664,21 +723,41 @@ function CaseModel({ model, material, finish, colorHex, image, preset, drag, onR
 }
 
 // Encuadre: aleja la cámara en contenedores angostos (móvil)
-function Fit() {
+function Fit({ onResize }: { onResize: () => void }) {
   const { camera, size } = useThree()
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
     const z = 6.6 * Math.max(1, 0.6 / aspect)
     camera.position.set(0, 0, z)
     camera.updateProjectionMatrix()
-  }, [camera, size])
+    // Al cambiar el tamaño el lienzo se borra: si estaba en reposo, se vuelve a dibujar
+    onResize()
+  }, [camera, size, onResize])
   return null
 }
 
 export default function CaseScene(props: CaseSceneProps) {
+  const { drag, preset, model, material, finish, colorHex, image, paused } = props
+  const [sleeping, setSleeping] = useState(false)
+  const wake = useCallback(() => setSleeping(false), [])
+  const sleep = useCallback(() => setSleeping(true), [])
+
+  useEffect(() => {
+    const d = drag.current
+    d.wake = wake
+    return () => {
+      if (d.wake === wake) d.wake = undefined
+    }
+  }, [drag, wake])
+
+  // Cambiar de vista, de diseño o volver a mostrarse también lo despierta
+  useEffect(() => {
+    setSleeping(false)
+  }, [preset, model, material, finish, colorHex, image, paused])
+
   return (
     <Canvas
-      frameloop={props.paused ? 'never' : 'always'}
+      frameloop={paused || sleeping ? 'never' : 'always'}
       dpr={[1, 2]}
       camera={{ position: [0, 0, 5.25], fov: 28 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
@@ -686,7 +765,7 @@ export default function CaseScene(props: CaseSceneProps) {
         gl.toneMapping = THREE.NeutralToneMapping
         gl.toneMappingExposure = 1.0
       }}>
-      <Fit />
+      <Fit onResize={wake} />
       <ambientLight intensity={0.15} />
       <directionalLight position={[2.5, 4, 5]} intensity={0.9} />
       <Environment resolution={512} frames={1}>
@@ -701,7 +780,7 @@ export default function CaseScene(props: CaseSceneProps) {
         <Lightformer form='ring' intensity={1.6} position={[2.5, 2.5, -5]} scale={3} />
         <Lightformer form='rect' intensity={0.6} color='#dff5e6' position={[0, -4, 1]} rotation-x={-Math.PI / 2} scale={[8, 4, 1]} />
       </Environment>
-      <CaseModel {...props} />
+      <CaseModel {...props} sleeping={sleeping} onSleep={sleep} />
       <ContactShadows
         position={[0, -CASE_HEIGHT_UNITS / 2 + 0.01, 0]}
         opacity={0.34}
