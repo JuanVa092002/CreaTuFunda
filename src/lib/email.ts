@@ -1,17 +1,15 @@
-import { Resend } from 'resend'
 import { render } from '@react-email/components'
 import type { ShippingAddress } from '@prisma/client'
 import OrderReceivedEmail from '@/components/emails/OrderReceivedEmail'
 import { normalizeLocale, type Locale } from './i18n'
 
 export type SendOrderEmailResult =
-  | { sent: true; id: string | null; provider: 'brevo' | 'resend' }
+  | { sent: true; id: string | null; provider: 'brevo' }
   | { sent: false; reason: string }
 
 /**
- * Sends the order confirmation email using Brevo (primary, 300/day free to any
- * recipient) with Resend as fallback. Fails soft so email delivery issues never
- * block order creation or webhook acknowledgment.
+ * Sends the order confirmation email using Brevo. Fails soft so email delivery
+ * issues never block order creation or webhook acknowledgment.
  */
 export async function sendOrderReceivedEmail({
   to,
@@ -80,38 +78,9 @@ export async function sendOrderReceivedEmail({
         console.warn('[email] Failed to send via Brevo:', message)
       }
     } else {
-      console.warn('[email] BREVO_SENDER_EMAIL is missing; falling back.')
+      console.warn('[email] BREVO_SENDER_EMAIL is missing; skipping order email.')
     }
   }
 
-  const resendApiKey = process.env.RESEND_API_KEY
-  if (!resendApiKey) {
-    console.warn('[email] No email provider configured; skipping order email.')
-    return { sent: false, reason: 'missing_api_key' }
-  }
-
-  const from =
-    process.env.RESEND_FROM_EMAIL || 'CreaTuFunda <onboarding@resend.dev>'
-
-  try {
-    const resend = new Resend(resendApiKey)
-    const { data, error } = await resend.emails.send({
-      from,
-      to: [to],
-      subject,
-      react: emailElement,
-    })
-
-    if (error) {
-      console.warn('[email] Resend rejected order email:', error.message)
-      return { sent: false, reason: error.message }
-    }
-
-    return { sent: true, id: data?.id ?? null, provider: 'resend' }
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Unknown email error'
-    console.warn('[email] Failed to send order email:', message)
-    return { sent: false, reason: message }
-  }
+  return { sent: false, reason: 'brevo_not_sent' }
 }
