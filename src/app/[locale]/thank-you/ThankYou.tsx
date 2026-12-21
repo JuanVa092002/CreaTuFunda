@@ -35,11 +35,13 @@ const ThankYou = () => {
   const searchParams = useSearchParams()
   const orderId = searchParams.get('orderId') || ''
   const transactionId = searchParams.get('id') || undefined
+  const token = searchParams.get('t') || undefined
 
   const pollStart = useRef(Date.now())
   const { data, isError, error, dataUpdatedAt, refetch, isFetching } = useQuery({
-    queryKey: ['get-payment-status', orderId, transactionId],
-    queryFn: async () => await getPaymentStatus({ orderId, transactionId }),
+    queryKey: ['get-payment-status', orderId, transactionId, token],
+    queryFn: async () =>
+      await getPaymentStatus({ orderId, transactionId, token }),
     refetchInterval: (query) =>
       query.state.data === false &&
       query.state.dataUpdatedAt - pollStart.current < POLL_WINDOW_MS

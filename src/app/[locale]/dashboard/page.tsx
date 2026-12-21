@@ -18,8 +18,6 @@ import {
 import { db } from '@/db'
 import { formatPrice } from '@/lib/utils'
 import { getSessionUser } from '@/lib/auth'
-import { isPaymentsEnabled } from '@/lib/stripe'
-import { isWompiEnabled } from '@/lib/wompi'
 import { getMessages, normalizeLocale } from '@/lib/i18n'
 import { pageMetadata } from '@/lib/utils'
 import type { Metadata } from 'next'
@@ -47,8 +45,8 @@ const Page = async ({ params }: { params: Promise<{ locale: string }> }) => {
     return notFound()
   }
 
-  const paymentsEnabled = isPaymentsEnabled() || isWompiEnabled()
-  const paidFilter = paymentsEnabled ? { isPaid: true } : {}
+  // Solo pedidos pagados: sin pago no hay envío
+  const paidFilter = { isPaid: true }
 
   const orders = await db.order.findMany({
     where: {
@@ -162,10 +160,10 @@ const Page = async ({ params }: { params: Promise<{ locale: string }> }) => {
                 <TableRow key={order.id} className='bg-accent'>
                   <TableCell>
                     <div className='font-medium'>
-                      {order.shippingAddress?.name ?? order.user.email}
+                      {order.shippingAddress?.name ?? order.contactEmail ?? order.user?.email}
                     </div>
                     <div className='hidden text-sm text-muted-foreground md:inline'>
-                      {order.user.email}
+                      {order.contactEmail ?? order.user?.email}
                     </div>
                   </TableCell>
                   <TableCell className='hidden sm:table-cell'>

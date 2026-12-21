@@ -88,8 +88,10 @@ model Order {
   id              String        @id @default(cuid())
   configurationId String
   configuration   Configuration @relation(fields: [configurationId], references: [id])
-  user            User          @relation(fields: [userId], references: [id])
-  userId          String
+  user            User?         @relation(fields: [userId], references: [id])
+  userId          String?
+  contactEmail    String?
+  accessToken     String?       @unique
   amount          Float
   isPaid          Boolean       @default(false)
   status          OrderStatus   @default(awaiting_shipment)

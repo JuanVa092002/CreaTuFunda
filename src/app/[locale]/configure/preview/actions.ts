@@ -2,10 +2,9 @@
 
 import { BASE_PRICE, PRODUCT_PRICES } from '@/config/products'
 import { db } from '@/db'
+import { randomBytes } from 'crypto'
 import { getSessionUser } from '@/lib/auth'
-import { sendOrderReceivedEmail } from '@/lib/email'
 import { getLocale } from '@/lib/i18n-server'
-import { getStripe, isPaymentsEnabled } from '@/lib/stripe'
 import {
   buildWompiCheckoutUrl,
   isWompiEnabled,
@@ -20,18 +19,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     notFound: 'No encontramos tu diseño. Vuelve a crearlo, por favor.',
     login: 'Debes iniciar sesión para continuar.',
     address: 'Completa nombre, dirección, ciudad, país y teléfono.',
-    paymentsOn: 'Los pagos están activos: usa el botón de pago.',
+    email: 'Ingresa un correo válido para enviarte la confirmación.',
     wompiOff: 'Los pagos con Wompi no están disponibles en este momento.',
-    paymentsOff: 'Los pagos no están disponibles en este momento.',
     serverUrl: 'La tienda no está bien configurada (falta la URL del servidor).',
   },
   en: {
     notFound: "We couldn't find your design. Please create it again.",
     login: 'You need to be logged in to continue.',
     address: 'Please fill in name, street, city, country and phone.',
-    paymentsOn: 'Payments are enabled; use the payment checkout.',
+    email: 'Please enter a valid email to send you the confirmation.',
     wompiOff: 'Wompi payments are not available right now.',
-    paymentsOff: 'Payments are not available right now.',
     serverUrl: 'The store is misconfigured (missing server URL).',
   },
 }
@@ -60,14 +57,19 @@ export type ShippingAddressInput = {
   country: string
   state?: string
   phoneNumber?: string
+  email: string
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const newAccessToken = () => randomBytes(24).toString('base64url')
 
 async function upsertOrderWithShipping({
   userId,
   configId,
   shippingAddress,
 }: {
-  userId: string
+  userId: string | null
   configId: string
   shippingAddress: ShippingAddressInput
 }) {
@@ -91,6 +93,11 @@ async function upsertOrderWithShipping({
     return fail('address')
   }
 
+  const contactEmail = shippingAddress.email?.trim().toLowerCase() ?? ''
+  if (!EMAIL_RE.test(contactEmail)) {
+    return fail('email')
+  }
+
   const priceUsdCents = calculateCasePrice(
     configuration.finish,
     configuration.material
@@ -105,16 +112,19 @@ async function upsertOrderWithShipping({
     phoneNumber,
   }
 
-  const existingOrder = await db.order.findFirst({
-    where: {
-      userId,
-      configurationId: configuration.id,
-    },
-    include: { shippingAddress: true },
-  })
+  // Sin cuenta cada intento crea un pedido nuevo: no hay forma segura de reconocer al comprador
+  const existingOrder = userId
+    ? await db.order.findFirst({
+        where: {
+          userId,
+          configurationId: configuration.id,
+        },
+        include: { shippingAddress: true },
+      })
+    : null
 
   if (existingOrder?.isPaid) {
-    return { order: existingOrder, priceUsdCents, addressData }
+    return { order: existingOrder, priceUsdCents, addressData, contactEmail }
   }
 
   const locale = await getLocale()
@@ -125,6 +135,8 @@ async function upsertOrderWithShipping({
         data: {
           amount: priceUsdCents / 100,
           locale,
+          contactEmail,
+          accessToken: existingOrder.accessToken ?? newAccessToken(),
           shippingAddress: existingOrder.shippingAddressId
             ? { update: addressData }
             : { create: addressData },
@@ -138,7 +150,9 @@ async function upsertOrderWithShipping({
         data: {
           amount: priceUsdCents / 100,
           locale,
-          user: { connect: { id: userId } },
+          contactEmail,
+          accessToken: newAccessToken(),
+          ...(userId ? { user: { connect: { id: userId } } } : {}),
           configuration: { connect: { id: configuration.id } },
           isPaid: false,
           shippingAddress: { create: addressData },
@@ -147,44 +161,7 @@ async function upsertOrderWithShipping({
         include: { shippingAddress: true },
       })
 
-  return { order, priceUsdCents, addressData }
-}
-
-export const createDirectOrder = async ({
-  configId,
-  shippingAddress,
-}: {
-  configId: string
-  shippingAddress: ShippingAddressInput
-}) => {
-  if (isPaymentsEnabled() || isWompiEnabled()) {
-    return fail('paymentsOn')
-  }
-
-  const user = await getSessionUser()
-  if (!user) {
-    return fail('login')
-  }
-
-  const { order } = await upsertOrderWithShipping({
-    userId: user.id,
-    configId,
-    shippingAddress,
-  })
-
-  const emailResult = order.shippingAddress
-    ? await sendOrderReceivedEmail({
-        to: user.email,
-        orderId: order.id,
-        orderDate: order.createdAt.toLocaleDateString(
-          order.locale === 'en' ? 'en-US' : 'es-CO'
-        ),
-        shippingAddress: order.shippingAddress,
-        locale: order.locale,
-      })
-    : { sent: false, reason: 'missing_shipping_address' }
-
-  return { orderId: order.id, emailSent: emailResult.sent }
+  return { order, priceUsdCents, addressData, contactEmail }
 }
 
 export const createWompiCheckoutSession = async ({
@@ -204,18 +181,18 @@ export const createWompiCheckoutSession = async ({
   }
 
   const user = await getSessionUser()
-  if (!user) {
-    return fail('login')
-  }
 
-  const { order, priceUsdCents, addressData } = await upsertOrderWithShipping({
-    userId: user.id,
-    configId,
-    shippingAddress,
-  })
+  const { order, priceUsdCents, addressData, contactEmail } =
+    await upsertOrderWithShipping({
+      userId: user?.id ?? null,
+      configId,
+      shippingAddress,
+    })
 
   if (order.isPaid) {
-    return { url: `${serverUrl}/thank-you?orderId=${order.id}` }
+    return {
+      url: `${serverUrl}/thank-you?orderId=${order.id}&t=${order.accessToken}`,
+    }
   }
 
   const amountInCents = usdCentsToCopCents(priceUsdCents)
@@ -223,103 +200,11 @@ export const createWompiCheckoutSession = async ({
   const url = buildWompiCheckoutUrl({
     reference,
     amountInCents,
-    redirectUrl: `${serverUrl}/thank-you?orderId=${order.id}`,
-    customerEmail: user.email,
+    redirectUrl: `${serverUrl}/thank-you?orderId=${order.id}&t=${order.accessToken}`,
+    customerEmail: contactEmail,
     customerName: addressData.name,
     customerPhone: addressData.phoneNumber,
   })
 
   return { url }
-}
-
-export const createCheckoutSession = async ({
-  configId,
-}: {
-  configId: string
-}) => {
-  if (!isPaymentsEnabled()) {
-    return fail('paymentsOff')
-  }
-
-  const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL
-  if (!serverUrl) {
-    return fail('serverUrl')
-  }
-
-  const configuration = await db.configuration.findUnique({
-    where: { id: configId },
-  })
-
-  if (!configuration) {
-    return fail('notFound')
-  }
-
-  const user = await getSessionUser()
-
-  if (!user) {
-    return fail('login')
-  }
-
-  const price = calculateCasePrice(
-    configuration.finish,
-    configuration.material
-  )
-
-  let order: Order | undefined = undefined
-
-  const existingOrder = await db.order.findFirst({
-    where: {
-      userId: user.id,
-      configurationId: configuration.id,
-    },
-  })
-
-  if (existingOrder) {
-    order = existingOrder
-  } else {
-    order = await db.order.create({
-      data: {
-        amount: price / 100,
-        userId: user.id,
-        configurationId: configuration.id,
-      },
-    })
-  }
-
-  const stripe = getStripe()
-  const locale = await getLocale()
-
-  // Los precios del catálogo están en centavos de peso colombiano (BASE_PRICE = 56.000 COP).
-  // Antes se enviaban como USD (cobraba US$56.000) y solo se permitía envío a DE/US.
-  // price_data en línea evita crear un producto nuevo en Stripe por cada intento de pago.
-  const stripeSession = await stripe.checkout.sessions.create({
-    success_url: `${serverUrl}/thank-you?orderId=${order.id}`,
-    cancel_url: `${serverUrl}/configure/preview?id=${configuration.id}`,
-    mode: 'payment',
-    locale: locale === 'en' ? 'en' : 'es',
-    shipping_address_collection: { allowed_countries: ['CO'] },
-    phone_number_collection: { enabled: true },
-    metadata: {
-      userId: user.id,
-      orderId: order.id,
-    },
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: 'cop',
-          unit_amount: price,
-          product_data: {
-            name:
-              locale === 'en'
-                ? 'Custom iPhone case — CreaTuFunda'
-                : 'Funda personalizada para iPhone — CreaTuFunda',
-            images: [configuration.croppedImageUrl ?? configuration.imageUrl],
-          },
-        },
-      },
-    ],
-  })
-
-  return { url: stripeSession.url }
 }

@@ -3,7 +3,6 @@
 import { db } from '@/db'
 import { getSessionUser } from '@/lib/auth'
 import { sendOrderReceivedEmail } from '@/lib/email'
-import { isPaymentsEnabled } from '@/lib/stripe'
 import {
   extractOrderIdFromWompiReference,
   fetchWompiTransaction,
@@ -14,9 +13,12 @@ import {
 export const getPaymentStatus = async ({
   orderId,
   transactionId,
+  token,
 }: {
   orderId: string
   transactionId?: string
+  // Token del pedido que llega en la URL de la página de gracias; permite verla sin cuenta
+  token?: string
 }) => {
   if (!orderId) {
     throw new Error('Missing order ID.')
@@ -24,12 +26,14 @@ export const getPaymentStatus = async ({
 
   const user = await getSessionUser()
 
-  if (!user) {
+  if (!user && !token) {
     throw new Error('You need to be logged in to view this page.')
   }
 
   const order = await db.order.findFirst({
-    where: { id: orderId, userId: user.id },
+    where: token
+      ? { id: orderId, accessToken: token }
+      : { id: orderId, userId: user?.id },
     include: {
       billingAddress: true,
       configuration: true,
@@ -53,9 +57,10 @@ export const getPaymentStatus = async ({
             data: { isPaid: true },
           })
 
-          if (count === 1 && order.shippingAddress) {
+          const to = order.contactEmail ?? order.user?.email
+          if (count === 1 && order.shippingAddress && to) {
             await sendOrderReceivedEmail({
-              to: order.user.email,
+              to,
               orderId: order.id,
               orderDate: order.createdAt.toLocaleDateString(
                 order.locale === 'en' ? 'en-US' : 'es-CO'
@@ -77,7 +82,7 @@ export const getPaymentStatus = async ({
     }
   }
 
-  if (order.isPaid || (!isPaymentsEnabled() && !isWompiEnabled())) {
+  if (order.isPaid) {
     return order
   } else {
     return false

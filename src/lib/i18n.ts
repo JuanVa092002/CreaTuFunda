@@ -191,11 +191,10 @@ export const MESSAGES = {
       configTitle: 'Tu configuración',
       processing: 'Procesando...',
       checkoutWompi: 'Pagar con Wompi',
-      checkout: 'Finalizar compra',
       placeOrder: 'Realizar pedido',
       wompiNote: 'Pago seguro en pesos colombianos (COP) vía Wompi.',
       paymentsHoldNote:
-        'Los pagos están en pausa — puedes realizar tu pedido sin pago.',
+        'Los pagos están en pausa por ahora: no es posible hacer pedidos.',
       authUnavailableTitle: 'Inicio de sesión no disponible',
       authUnavailableDesc:
         'La autenticación no está configurada en este entorno, así que el checkout está cerrado.',
@@ -222,6 +221,8 @@ export const MESSAGES = {
       countryPlaceholder: 'Colombia',
       phone: 'Teléfono (para la entrega)',
       phonePlaceholder: '+57 314 000 0000',
+      email: 'Correo electrónico',
+      emailPlaceholder: 'tu@correo.com',
       redirectingWompi: 'Redirigiendo a Wompi...',
       placingOrder: 'Creando pedido...',
       continueWompi: 'Continuar a Wompi',
@@ -487,11 +488,10 @@ export const MESSAGES = {
       configTitle: 'Your configuration',
       processing: 'Processing...',
       checkoutWompi: 'Check out with Wompi',
-      checkout: 'Check out',
       placeOrder: 'Place order',
       wompiNote: 'Secure payment in Colombian Pesos (COP) via Wompi.',
       paymentsHoldNote:
-        'Payments are on hold — you can place your order without payment.',
+        'Payments are on hold for now: orders cannot be placed.',
       authUnavailableTitle: 'Sign in is not available',
       authUnavailableDesc:
         'Authentication is not configured on this environment, so checkout is closed.',
@@ -518,6 +518,8 @@ export const MESSAGES = {
       countryPlaceholder: 'Colombia',
       phone: 'Phone number (for delivery)',
       phonePlaceholder: '+57 314 000 0000',
+      email: 'Email',
+      emailPlaceholder: 'you@email.com',
       redirectingWompi: 'Redirecting to Wompi...',
       placingOrder: 'Placing order...',
       continueWompi: 'Continue to Wompi',

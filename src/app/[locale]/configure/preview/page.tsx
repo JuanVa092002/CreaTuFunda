@@ -2,8 +2,6 @@ import type { Metadata } from 'next'
 import { db } from '@/db'
 import { getMessages, normalizeLocale } from '@/lib/i18n'
 import { pageMetadata } from '@/lib/utils'
-import { getSessionUser, isAuthConfigured } from '@/lib/auth'
-import { isPaymentsEnabled } from '@/lib/stripe'
 import { getWompiUsdToCopRate, isWompiEnabled } from '@/lib/wompi'
 import { notFound, redirect } from 'next/navigation'
 import DesignPreview from './DesignPreview'
@@ -46,14 +44,9 @@ const Page = async ({ searchParams }: PageProps) => {
     redirect(`/configure/design?id=${configuration.id}`)
   }
 
-  const user = await getSessionUser()
-
   return (
     <DesignPreview
       configuration={configuration}
-      user={user}
-      authEnabled={isAuthConfigured}
-      paymentsEnabled={isPaymentsEnabled()}
       wompiEnabled={isWompiEnabled()}
       usdToCopRate={getWompiUsdToCopRate()}
     />

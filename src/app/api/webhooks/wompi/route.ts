@@ -83,9 +83,10 @@ export async function POST(req: Request) {
         data: { isPaid: true },
       })
 
-      if (count === 1 && order.shippingAddress) {
+      const to = order.contactEmail ?? order.user?.email
+      if (count === 1 && order.shippingAddress && to) {
         await sendOrderReceivedEmail({
-          to: order.user.email,
+          to,
           orderId: order.id,
           orderDate: order.createdAt.toLocaleDateString(
             order.locale === 'en' ? 'en-US' : 'es-CO'

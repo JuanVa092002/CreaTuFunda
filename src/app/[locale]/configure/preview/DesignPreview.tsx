@@ -11,40 +11,25 @@ import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Confetti from 'react-dom-confetti'
-import {
-  createCheckoutSession,
-  createDirectOrder,
-  createWompiCheckoutSession,
-} from './actions'
-import { useRouter } from 'next/navigation'
+import { createWompiCheckoutSession } from './actions'
 import { useToast } from '@/components/ui/use-toast'
-import LoginModal from '@/components/LoginModal'
 import ShippingModal from './ShippingModal'
-import type { SessionUser } from '@/lib/auth'
 import { useLocale } from '@/components/LanguageContext'
 
 type DesignPreviewProps = {
   configuration: Configuration
-  user: SessionUser | null
-  authEnabled: boolean
-  paymentsEnabled: boolean
   wompiEnabled: boolean
   usdToCopRate: number
 }
 
 const DesignPreview = ({
   configuration,
-  user,
-  authEnabled,
-  paymentsEnabled,
   wompiEnabled,
   usdToCopRate,
 }: DesignPreviewProps) => {
-  const router = useRouter()
   const { toast } = useToast()
   const { t } = useLocale()
   const { id } = configuration
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false)
   const [isShippingModalOpen, setIsShippingModalOpen] = useState<boolean>(false)
 
   const [showConfetti, setShowConfetti] = useState<boolean>(false)
@@ -64,23 +49,6 @@ const DesignPreview = ({
   if (material === 'polycarbonate')
     totalPrice += PRODUCT_PRICES.material.polycarbonate
   if (finish === 'textured') totalPrice += PRODUCT_PRICES.finish.textured
-
-  const { mutate: createPaymentSession, isPending } = useMutation({
-    mutationKey: ['get-checkout-session'],
-    mutationFn: createCheckoutSession,
-    onSuccess: ({ url }) => {
-      if (url) router.push(url)
-      else throw new Error('Unable to retrieve payment URL.')
-    },
-    onError: (error) => {
-      toast({
-        title: t.preview.errorTitle,
-        description:
-          error instanceof Error ? error.message : t.preview.errorDesc,
-        variant: 'destructive',
-      })
-    },
-  })
 
   const totalCop = Math.round(totalPrice / 100)
 
@@ -102,44 +70,8 @@ const DesignPreview = ({
       },
     })
 
-  const { mutate: placeDirectOrder, isPending: isPlacingOrder } = useMutation({
-    mutationKey: ['create-direct-order'],
-    mutationFn: createDirectOrder,
-    onSuccess: ({ orderId }) => {
-      setIsShippingModalOpen(false)
-      router.push(`/thank-you?orderId=${orderId}`)
-    },
-    onError: (error) => {
-      toast({
-        title: t.preview.errorTitle,
-        description:
-          error instanceof Error ? error.message : t.preview.errorDesc,
-        variant: 'destructive',
-      })
-    },
-  })
-
   const handleCheckout = () => {
-    if (!user) {
-      if (authEnabled) {
-        setIsLoginModalOpen(true)
-      } else {
-        toast({
-          title: t.preview.authUnavailableTitle,
-          description: t.preview.authUnavailableDesc,
-          variant: 'destructive',
-        })
-      }
-      return
-    }
-
-    if (wompiEnabled) {
-      setIsShippingModalOpen(true)
-    } else if (paymentsEnabled) {
-      createPaymentSession({ configId: id })
-    } else {
-      setIsShippingModalOpen(true)
-    }
+    if (wompiEnabled) setIsShippingModalOpen(true)
   }
 
   return (
@@ -153,26 +85,15 @@ const DesignPreview = ({
         />
       </div>
 
-      <LoginModal
-        isOpen={isLoginModalOpen}
-        setIsOpen={setIsLoginModalOpen}
-        authEnabled={authEnabled}
-        redirectUrl={`/configure/preview?id=${id}`}
-      />
-
       <ShippingModal
         isOpen={isShippingModalOpen}
         setIsOpen={setIsShippingModalOpen}
-        isPending={isPlacingOrder || isStartingWompi}
+        isPending={isStartingWompi}
         wompiEnabled={wompiEnabled}
         totalCop={totalCop}
-        onSubmit={(shippingAddress) => {
-          if (wompiEnabled) {
-            startWompiCheckout({ configId: id, shippingAddress })
-          } else {
-            placeDirectOrder({ configId: id, shippingAddress })
-          }
-        }}
+        onSubmit={(shippingAddress) =>
+          startWompiCheckout({ configId: id, shippingAddress })
+        }
       />
 
       <div className='mt-20 flex flex-col items-center md:grid text-sm sm:grid-cols-12 sm:grid-rows-1 sm:gap-x-6 md:gap-x-8 lg:gap-x-12'>
@@ -312,25 +233,21 @@ const DesignPreview = ({
             <div className='mt-8 flex flex-col items-end gap-2 pb-12'>
               <Button
                 onClick={() => handleCheckout()}
-                disabled={isPending || isPlacingOrder || isStartingWompi}
+                disabled={!wompiEnabled || isStartingWompi}
                 className='px-4 sm:px-6 lg:px-8'>
-                {isPending || isPlacingOrder || isStartingWompi
+                {isStartingWompi
                   ? t.preview.processing
-                  : wompiEnabled
-                  ? t.preview.checkoutWompi
-                  : paymentsEnabled
-                  ? t.preview.checkout
-                  : t.preview.placeOrder}
+                  : t.preview.checkoutWompi}
                 <ArrowRight className='h-4 w-4 ml-1.5 inline' />
               </Button>
 
               {wompiEnabled ? (
                 <p className='text-sm text-zinc-500'>{t.preview.wompiNote}</p>
-              ) : !paymentsEnabled ? (
+              ) : (
                 <p className='text-sm text-zinc-500'>
                   {t.preview.paymentsHoldNote}
                 </p>
-              ) : null}
+              )}
             </div>
           </div>
         </div>

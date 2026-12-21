@@ -36,6 +36,7 @@ const ShippingModal = ({
   onSubmit,
 }: ShippingModalProps) => {
   const { t } = useLocale()
+  const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [street, setStreet] = useState('')
   const [city, setCity] = useState('')
@@ -47,6 +48,7 @@ const ShippingModal = ({
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     onSubmit({
+      email,
       name,
       street,
       city,
@@ -74,6 +76,20 @@ const ShippingModal = ({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className='space-y-4 mt-2'>
+          <div className='space-y-1.5'>
+            <Label htmlFor='shipping-email'>{t.shippingModal.email}</Label>
+            <input
+              id='shipping-email'
+              type='email'
+              required
+              autoComplete='email'
+              inputMode='email'
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t.shippingModal.emailPlaceholder}
+              className={inputClassName}
+            />
+          </div>
           <div className='space-y-1.5'>
             <Label htmlFor='shipping-name'>{t.shippingModal.fullName}</Label>
             <input
