@@ -21,8 +21,8 @@ type CaseViewerProps = {
   fallback?: ReactNode
   // false = el visor está oculto: deja de dibujar y no recibe toques ni clics
   active?: boolean
-  // true = el cliente pidió el 3D (botón "Vista 3D"): se muestra aunque el equipo no tenga
-  // aceleración gráfica. Si se abre solo (resumen, gracias), en ese caso se usa `fallback`.
+  // true (por defecto) = el 3D se dibuja también sin aceleración gráfica, para que la experiencia
+  // sea la misma en todos los equipos. Solo se usa `fallback` si el navegador no tiene WebGL.
   allowSoftwareRendering?: boolean
 }
 
@@ -63,7 +63,7 @@ export default function CaseViewer({
   controls = true,
   fallback = null,
   active = true,
-  allowSoftwareRendering = false,
+  allowSoftwareRendering = true,
 }: CaseViewerProps) {
   const { t, locale } = useLocale()
   const [preset, setPreset] = useState<ViewPreset>('back')
